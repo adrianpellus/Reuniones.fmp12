@@ -1,0 +1,39 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: reuniones-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: reuniones
+      POSTGRES_PASSWORD: reuniones_pass
+      POSTGRES_DB: reuniones
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reuniones"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: reuniones-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://reuniones:reuniones_pass@postgres:5432/reuniones
+      JWT_SECRET: change-me-in-production
+      NODE_ENV: production
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

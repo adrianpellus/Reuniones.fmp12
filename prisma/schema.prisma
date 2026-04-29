@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ──────────────────────────────────────────────
+// ENUMS
+// ──────────────────────────────────────────────
+
+enum EstadoElemento {
+  PENDIENTE
+  EN_PROGRESO
+  COMPLETADO
+  CANCELADO
+}
+
+// ──────────────────────────────────────────────
+// REUNIONES
+// ──────────────────────────────────────────────
+
+/// Reunión — tabla principal
+model Reunione {
+  id              String   @id @default(cuid())
+  titulo          String
+  ubicacion       String
+  fecha           DateTime @db.Date
+
+  hora_inicio     String?  /// formato "HH:mm"
+  hora_fin        String?  /// formato "HH:mm"
+  /// Duración calculada en приложения (no es columna)
+  /// Formula: Case(IsEmpty(start)&IsEmpty(end); ""; duration<0; "INVÁLIDA"; GetAsTime(duration))
+
+  nota            String?
+
+  created_by      String
+  modified_by     String
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  // ── Relations ──────────────────────────────
+  temas           Tema[]
+  elementos_accion ElementosAccione[]
+
+  @@map("reuniones")
+}
+
+// ──────────────────────────────────────────────
+// TEMAS
+// ──────────────────────────────────────────────
+
+/// Tema de una reunión
+model Tema {
+  id              String   @id @default(cuid())
+  asunto          String
+  texto           String?
+
+  reunion_id      String
+  created_by      String
+  modified_by     String
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  // ── Relations ──────────────────────────────
+  reunion         Reunione @relation(fields: [reunion_id], references: [id], onDelete: Cascade)
+
+  @@map("temas")
+}
+
+// ──────────────────────────────────────────────
+// ELEMENTOS DE ACCIÓN
+// ──────────────────────────────────────────────
+
+/// Elemento de acción derivado de una reunión
+model ElementosAccione {
+  id              String   @id @default(cuid())
+  estado          EstadoElemento @default(PENDIENTE)
+  fecha_vencimiento DateTime? @db.Date
+
+  asunto          String
+  propietario    String
+  descripcion    String?
+
+  reunion_id      String
+  created_by      String
+  modified_by     String
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  // ── Relations ──────────────────────────────
+  reunion         Reunione @relation(fields: [reunion_id], references: [id], onDelete: Cascade)
+
+  @@map("elementos_de_accion")
+}
+
+// ──────────────────────────────────────────────
+// INDEXES
+// ──────────────────────────────────────────────
+
+// FK indexes para queries por reunión
+@@index([reunion_id], name: "idx_temas_reunion_id")
+@@index([reunion_id], name: "idx_elementos_accion_reunion_id")
+
+// Index para búsqueda por fecha
+@@index([fecha], name: "idx_reuniones_fecha")
